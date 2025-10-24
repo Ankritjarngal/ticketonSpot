@@ -8,7 +8,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -98,7 +97,6 @@
         #ticketCanvas {
             display: none;
         }
-
         /* Ticket Preview Area */
         #previewContainer {
             display: none; /* Hidden by default */
@@ -113,11 +111,9 @@
     </style>
 </head>
 <body>
-
     <div class="container">
         <h1>Event Ticket</h1>
         <p>Enter your email to download your ticket.</p>
-
         <form id="ticketForm">
             <div class="form-group">
                 <label for="email">Your Registered Email</label>
@@ -132,36 +128,37 @@
                 Download My Ticket
             </button>
         </form>
-
         <div id="statusMessage"></div>
-
         <canvas id="ticketCanvas"></canvas>
-
         <div id="previewContainer">
             <p>Your ticket is ready! Download starting...</p>
             <img id="ticketPreview" src="" alt="Your Ticket Preview">
         </div>
     </div>
-
     <script>
         // --- 1. CONFIGURATION ---
         
         // ⚠️ PUT YOUR PUBLIC SUPABASE KEYS HERE
         const SUPABASE_URL = 'https://qechucqfxeccilywntfh.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlY2h1Y3FmeGVjY2lseXdudGZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk5MTQyMjYsImV4cCI6MjA3NTQ5MDIyNn0.t6o7HnQXtCTlP92ROJLEgFcJDps4-L_v_V6BgPpu88Y'; 
-
-        // ⚠️ This MUST be the path to your template image.
-        // It must be in the same folder or a public URL.
-        const TICKET_TEMPLATE_PATH = "https://qechucqfxeccilywntfh.supabase.co/storage/v1/object/public/ticket/image.png" 
-
-        // Positions (copied from your script)
-        const QR_TOP = 510, QR_LEFT = 590, QR_SIZE = 250;
-        const PHOTO_TOP = 510, PHOTO_LEFT = 120, PHOTO_WIDTH = 250, PHOTO_HEIGHT = 250;
-        const NAME_X = 220, NAME_Y = 920;
-        const PHONE_X = 300, PHONE_Y = 970;
-        const SPOC_X = 340, SPOC_Y = 1028;
-        // -------------------------
-
+        
+        // --- ⚠️ NEW TEMPLATE AND COORDINATES ---
+        const TICKET_TEMPLATE_PATH = "https://qechucqfxeccilywntfh.supabase.co/storage/v1/object/public/newek/Untitled.jpeg";
+        
+        // Coordinates for QR Code (Right Box)
+        const QR_TOP = 485, QR_LEFT = 570, QR_SIZE = 292;
+        
+        // Coordinates for Participant Photo (Left Box)
+        const PHOTO_TOP = 475, PHOTO_LEFT = 88, PHOTO_WIDTH = 302, PHOTO_HEIGHT = 302;
+        
+        // Coordinates for Text Fields (X, Y)
+        const TEXT_START_X = 380; 
+        const NAME_Y = 740+173;
+        const COLLEGE_Y = 788+173;
+        const PHONE_Y = 836+173;
+        const SPOC_Y = 884+173;
+        // ------------------------------------
+        
         // --- 2. INITIALIZE ---
         const { createClient } = supabase;
         const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -174,69 +171,73 @@
         const ctx = canvas.getContext('2d');
         const previewContainer = document.getElementById('previewContainer');
         const ticketPreview = document.getElementById('ticketPreview');
-
+        
         // --- 3. EVENT LISTENER ---
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             const email = emailInput.value.trim();
             if (!email) return;
-
             setLoading(true, 'Finding your registration...');
-
             try {
                 // Step 1: Fetch participant data
-                // This requires Row Level Security (RLS) to be enabled!
+                // ⚠️ **UPDATED** ⚠️
+                // Added "SPOC NAME" to the query
                 const { data: participant, error } = await supabaseClient
                     .from('participants')
-                    .select('id, first_name, last_name, phone, photo_url, "SPOC PHONE"')
+                    .select('id, first_name, last_name, phone, photo_url, "SPOC PHONE", "INSTITUTE NAME", "SPOC NAME"') // Added SPOC NAME
                     .eq('email', email)
                     .single(); // Get only one record
 
                 if (error || !participant) {
+                    console.error('Supabase error:', error);
                     throw new Error('Participant not found. Please check your email.');
                 }
-
                 setLoading(true, 'Generating your ticket...');
-
                 // Step 2: Load all images (template and photo)
-                // We must use "crossOrigin = 'Anonymous'" to avoid canvas "tainting"
                 const templateImg = await loadImage(TICKET_TEMPLATE_PATH);
                 const photoImg = await loadImage(participant.photo_url, true); // `true` = handle failure
-
+                
                 // Step 3: Set up canvas
                 canvas.width = templateImg.width;
                 canvas.height = templateImg.height;
-
+                
                 // Step 4: Draw Base Template
                 ctx.drawImage(templateImg, 0, 0);
-
-                // Step 5: Draw Participant Photo
+                
+                // Step 5: Draw Participant Photo (Using new coordinates)
                 if (photoImg) {
                     ctx.drawImage(photoImg, PHOTO_LEFT, PHOTO_TOP, PHOTO_WIDTH, PHOTO_HEIGHT);
                 } else {
-                    // Draw a grey placeholder if photo failed (like your script)
+                    // Draw a grey placeholder if photo failed
                     ctx.fillStyle = '#323232'; // Dark grey
                     ctx.fillRect(PHOTO_LEFT, PHOTO_TOP, PHOTO_WIDTH, PHOTO_HEIGHT);
                 }
-
-                // Step 6: Generate and Draw QR Code
+                
+                // Step 6: Generate and Draw QR Code (Using new coordinates)
                 const fullName = `${participant.first_name || ''} ${participant.last_name || ''}`;
                 const qrData = JSON.stringify({ id: participant.id, name: fullName });
                 
                 const qrImg = await generateQR(qrData);
                 ctx.drawImage(qrImg, QR_LEFT, QR_TOP, QR_SIZE, QR_SIZE);
-
-                // Step 7: Draw Text
+                
+                // Step 7: Draw Text (Using new coordinates and fields)
                 ctx.font = 'bold 32px Arial';
                 ctx.fillStyle = '#000000';
                 
-                const phoneText = ` ${participant.phone || 'N/A'}`;
-                const spocText = `${participant['SPOC PHONE'] || 'N/A'}`;
-
-                ctx.fillText(fullName, NAME_X, NAME_Y);
-                ctx.fillText(phoneText, PHONE_X, PHONE_Y);
-                ctx.fillText(spocText, SPOC_X, SPOC_Y);
-
+                const collegeText = `${participant["INSTITUTE NAME"] || 'N/A'}`; 
+                const phoneText = `${participant.phone || 'N/A'}`;
+                
+                // ⚠️ **UPDATED** ⚠️
+                // Combine SPOC Name and Phone into one string
+                const spocName = participant['SPOC NAME'] || 'N/A';
+                const spocPhone = participant['SPOC PHONE'] || 'N/A';
+                const spocText = `${spocName} / ${spocPhone}`;
+                
+                ctx.fillText(fullName, TEXT_START_X, NAME_Y);
+                ctx.fillText(collegeText, TEXT_START_X, COLLEGE_Y); 
+                ctx.fillText(phoneText, TEXT_START_X, PHONE_Y);
+                ctx.fillText(spocText, TEXT_START_X, SPOC_Y); // Draws the combined "Name / Phone"
+                
                 // Step 8: Show Preview & Trigger Download
                 const finalTicketURL = canvas.toDataURL('image/png');
                 
@@ -244,17 +245,14 @@
                 previewContainer.style.display = 'block';
                 
                 downloadImage(finalTicketURL, `Entry_Pass_${fullName.replace(' ', '_')}.png`);
-
                 setLoading(false, 'Download started!', true);
-
             } catch (error) {
                 console.error('Error generating ticket:', error);
                 setLoading(false, error.message, false);
             }
         });
-
+        
         // --- 4. HELPER FUNCTIONS ---
-
         /**
          * Sets the loading state of the UI.
          */
@@ -264,12 +262,10 @@
             
             statusMessage.textContent = message;
             statusMessage.className = isSuccess === true ? 'success' : (isSuccess === false ? 'error' : '');
-
             if (!isLoading) {
                  previewContainer.style.display = 'none'; // Hide preview on new attempt
             }
         }
-
         /**
          * Loads an image from a URL and returns an Image object.
          * Handles cross-origin issues for canvas.
@@ -280,7 +276,6 @@
                     if (allowFailure) return resolve(null);
                     return reject(new Error('No image source provided.'));
                 }
-
                 const img = new Image();
                 img.crossOrigin = 'Anonymous'; // VERY IMPORTANT for canvas
                 img.onload = () => resolve(img);
@@ -292,7 +287,6 @@
                 img.src = src;
             });
         }
-
         /**
          * Generates a QR code and returns it as an Image object.
          */
@@ -308,7 +302,6 @@
                 qrImg.src = qr.createDataURL(4, 1); 
             });
         }
-
         /**
          * Triggers a browser download for a data URL.
          */
@@ -320,7 +313,6 @@
             link.click();
             document.body.removeChild(link);
         }
-
     </script>
 </body>
 </html>
